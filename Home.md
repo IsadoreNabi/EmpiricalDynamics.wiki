@@ -96,19 +96,19 @@ Sys.setenv(JULIA_NUM_THREADS = as.character(max(1, parallel::detectCores() - 1))
 
 #### Formal Statement
 
-Let $\mathcal{M}^*$ denote the true data-generating mechanism with functional form $f^*(\mathbf{x}; \boldsymbol{\theta}^*)$. The recovery test procedure consists of:
+Let $\mathcal{M}^{\*}$ denote the true data-generating mechanism with functional form $f^{\*}(\mathbf{x}; \boldsymbol{\theta}^{\*})$. The recovery test procedure consists of:
 
-1. **Generation Phase**: Simulate observations $\{(\mathbf{x}_i, y_i)\}_{i=1}^n$ from:
-$$
+1. **Generation Phase**: Simulate observations $\\{(\mathbf{x}\_i, y\_i)\\}\_{i=1}^n$ from:
+```math
 y_i = f^*(\mathbf{x}_i; \boldsymbol{\theta}^*) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{D}(\sigma)
-$$
+```
 
 2. **Recovery Phase**: Apply the discovery algorithm $\mathcal{A}$ to obtain $\hat{f}(\mathbf{x}; \hat{\boldsymbol{\theta}})$
 
 3. **Evaluation Phase**: Assess structural and parametric recovery via metrics:
-$$
+```math
 R^2_{\text{structural}} = 1 - \frac{\sum_i \left(f^*(\mathbf{x}_i; \boldsymbol{\theta}^*) - \hat{f}(\mathbf{x}_i; \hat{\boldsymbol{\theta}})\right)^2}{\sum_i \left(f^*(\mathbf{x}_i; \boldsymbol{\theta}^*) - \bar{f}^*\right)^2}
-$$
+```
 
 #### Epistemological Implications
 
@@ -171,37 +171,39 @@ $$
 
 ## 4. Workflow Overview
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                    EmpiricalDynamics Workflow                       │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐     │
-│  │ Raw Data │───▶│ Compute  │───▶│ Explore  │───▶│ Symbolic │     │
-│  │ Z(t)     │    │ dZ/dt    │    │ Dynamics │    │ Search   │     │
-│  └──────────┘    └──────────┘    └──────────┘    └──────────┘     │
-│       │               │               │               │            │
-│       │               ▼               │               ▼            │
-│       │          TVR/Spline          │          f̂(Z,X)           │
-│       │          Savgol/FD           │                            │
-│       │                              │               │            │
-│       │         ┌────────────────────┘               │            │
-│       │         │                                    │            │
-│       │         ▼                                    ▼            │
-│       │    ┌──────────┐                       ┌──────────┐        │
-│       │    │ Residual │──────────────────────▶│ Estimate │        │
-│       │    │ Analysis │                       │ Diffusion│        │
-│       │    └──────────┘                       └──────────┘        │
-│       │         │                                    │            │
-│       │         │         ┌──────────────────────────┘            │
-│       │         │         │                                       │
-│       │         ▼         ▼                                       │
-│       │    ┌─────────────────┐    ┌──────────┐    ┌──────────┐   │
-│       └───▶│    Validate     │───▶│ Simulate │───▶│  Report  │   │
-│            │ Cross-Validation│    │Trajectory│    │  Output  │   │
-│            └─────────────────┘    └──────────┘    └──────────┘   │
-│                                                                   │
-└───────────────────────────────────────────────────────────────────┘
+```mermaid
+---
+title: EmpiricalDynamics Workflow
+---
+flowchart TB
+    raw["Raw Data<br/>Z(t)"]
+    compute["Compute<br/>dZ/dt"]
+    explore["Explore<br/>Dynamics"]
+    symbolic["Symbolic<br/>Search"]
+    
+    deriv["TVR/Spline<br/>Savgol/FD"]
+    func["f̂(Z,X)"]
+    
+    residual["Residual<br/>Analysis"]
+    diffusion["Estimate<br/>Diffusion"]
+    
+    validate["Validate<br/>Cross-Validation"]
+    simulate["Simulate<br/>Trajectory"]
+    report["Report<br/>Output"]
+    
+    raw --> compute --> explore --> symbolic
+    compute --> deriv
+    symbolic --> func
+    
+    explore --> residual
+    residual --> diffusion
+    func --> diffusion
+    
+    raw --> validate
+    residual --> validate
+    diffusion --> validate
+    
+    validate --> simulate --> report
 ```
 
 ---
