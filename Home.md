@@ -1,7 +1,8 @@
 # EmpiricalDynamics: Comprehensive Documentation
 
+[![CRAN Status](https://www.r-pkg.org/badges/version/EmpiricalDynamics)](https://cran.r-project.org/package=EmpiricalDynamics)
 [![R Package](https://img.shields.io/badge/R-Package-blue.svg)](https://www.r-project.org/)
-[![License](https://img.shields.io/badge/License-Proprietary-red.svg)]()
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Julia Backend](https://img.shields.io/badge/Julia-Backend-green.svg)](https://julialang.org/)
 
 ---
@@ -35,7 +36,7 @@
 10. [Output and Reporting](#10-output-and-reporting)
 11. [Recovery Test Suite](#11-recovery-test-suite)
     - 11.1 [ODE Recovery: Lorenz System](#111-ode-recovery-lorenz-system)
-    - 11.2 [SDE Recovery: GLS Iterative with Symbolic Diffusion](#112-sde-recovery-gls-iterative-with-symbolic-diffusion)
+    - 11.2 [SDE Recovery: GLS Iterative with Quadratic Variation Diffusion](#112-sde-recovery-gls-iterative-with-quadratic-variation-diffusion)
 12. [Best Practices](#12-best-practices)
 13. [References](#13-references)
 
@@ -60,6 +61,12 @@ The package implements a rigorous six-step workflow:
 
 ## 2. Installation
 
+### From CRAN
+
+```r
+install.packages("EmpiricalDynamics")
+```
+
 ### From Local Source
 
 ```r
@@ -69,7 +76,7 @@ install.packages("EmpiricalDynamics", repos = NULL, type = "source")
 ### Using devtools
 
 ```r
-devtools::install_github("your-repo/EmpiricalDynamics")
+devtools::install_github("IsadoreNabi/EmpiricalDynamics")
 ```
 
 ### Julia Backend Setup (Optional but Recommended)
@@ -96,23 +103,21 @@ Sys.setenv(JULIA_NUM_THREADS = as.character(max(1, parallel::detectCores() - 1))
 
 #### Formal Statement
 
-Let $\mathcal{M}^{\*}$ denote the true data-generating mechanism with functional form $f^{\*}(\mathbf{x}; \boldsymbol{\theta}^{\*})$. The recovery test procedure consists of:
+Let $\mathcal{M}^{\ast}$ denote the true data-generating mechanism with functional form $f^{\ast}(\mathbf{x}; \boldsymbol{\theta}^{\ast})$. The recovery test procedure consists of:
 
-1. **Generation Phase**: Simulate observations $\\{(\mathbf{x}\_i, y\_i)\\}\_{i=1}^n$ from:
-```math
-y_i = f^*(\mathbf{x}_i; \boldsymbol{\theta}^*) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{D}(\sigma)
-```
+1. **Generation Phase**: Simulate observations from:
+
+$$\lbrace(\mathbf{x}_i, y_i)\rbrace_{i=1}^n, \quad y_i = f^{\ast}(\mathbf{x}_i; \boldsymbol{\theta}^{\ast}) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{D}(\sigma)$$
 
 2. **Recovery Phase**: Apply the discovery algorithm $\mathcal{A}$ to obtain $\hat{f}(\mathbf{x}; \hat{\boldsymbol{\theta}})$
 
 3. **Evaluation Phase**: Assess structural and parametric recovery via metrics:
-```math
-R^2_{\text{structural}} = 1 - \frac{\sum_i \left(f^*(\mathbf{x}_i; \boldsymbol{\theta}^*) - \hat{f}(\mathbf{x}_i; \hat{\boldsymbol{\theta}})\right)^2}{\sum_i \left(f^*(\mathbf{x}_i; \boldsymbol{\theta}^*) - \bar{f}^*\right)^2}
-```
+
+$$R^2_{\text{structural}} = 1 - \frac{\sum_i \left(f^{\ast}(\mathbf{x}_i; \boldsymbol{\theta}^{\ast}) - \hat{f}(\mathbf{x}_i; \hat{\boldsymbol{\theta}})\right)^2}{\sum_i \left(f^{\ast}(\mathbf{x}_i; \boldsymbol{\theta}^{\ast}) - \bar{f}^{\ast}\right)^2}$$
 
 #### Epistemological Implications
 
-This procedure resolves uncertainty regarding the **structural identification capacity** of the methodology by verifying whether the system can rediscover and faithfully reconstruct the underlying functional logic solely from observational evidence. This provides evidence—though not absolute guarantee—that detected patterns are not statistical artifacts or noise memorization.
+This procedure resolves uncertainty regarding the **structural identification capacity** of the methodology by verifying whether the system can rediscover and faithfully reconstruct the underlying functional logic solely from observational evidence. This provides evidence — though not absolute guarantee — that detected patterns are not statistical artifacts or noise memorization.
 
 **Critical Caveats:**
 
@@ -121,7 +126,7 @@ This procedure resolves uncertainty regarding the **structural identification ca
 | **Necessary Condition** | Recovery tests establish structural recovery as a necessary but not sufficient condition for genuine causal inference |
 | **Irreducible Uncertainties** | Spurious correlations, unobserved confounders, and unanticipated assumption violations remain possible |
 | **Sensitivity Analysis** | Permits evaluation of method sensitivity to sample size $n$, noise level $\sigma$, and model complexity |
-| **Simulation-to-Reality Gap** | The transition from simulated to real data necessarily preserves an irreducible gap—since it is impossible to anticipate all ways reality may differ from imagination—although the degree of this insufficiency can be substantially reduced through rigorous experimental design |
+| **Simulation-to-Reality Gap** | The transition from simulated to real data necessarily preserves an irreducible gap — since it is impossible to anticipate all ways reality may differ from imagination — although the degree of this insufficiency can be substantially reduced through rigorous experimental design |
 
 **Design Principle:** The more diverse, noisy, and "agnostic" with respect to assumptions the synthetic data employed, the greater the accumulated evidence toward realistic conditions.
 
@@ -129,9 +134,7 @@ This procedure resolves uncertainty regarding the **structural identification ca
 
 An ordinary differential equation describes the evolution of a state variable $Z(t)$ according to:
 
-$$
-\frac{dZ}{dt} = f(Z, \mathbf{X}; \boldsymbol{\theta})
-$$
+$$\frac{dZ}{dt} = f(Z, \mathbf{X}; \boldsymbol{\theta})$$
 
 where:
 - $Z(t)$ is the endogenous state variable
@@ -141,9 +144,7 @@ where:
 
 **Example: Logistic Growth**
 
-$$
-\frac{dZ}{dt} = rZ\left(1 - \frac{Z}{K}\right)
-$$
+$$\frac{dZ}{dt} = rZ\left(1 - \frac{Z}{K}\right)$$
 
 with growth rate $r$ and carrying capacity $K$.
 
@@ -151,9 +152,7 @@ with growth rate $r$ and carrying capacity $K$.
 
 When systems exhibit intrinsic randomness, the appropriate model is an Itô stochastic differential equation:
 
-$$
-dZ_t = f(Z_t, \mathbf{X}_t; \boldsymbol{\theta})\,dt + g(Z_t, \mathbf{X}_t; \boldsymbol{\phi})\,dW_t
-$$
+$$dZ_t = f(Z_t, \mathbf{X}_t; \boldsymbol{\theta})\,dt + g(Z_t, \mathbf{X}_t; \boldsymbol{\phi})\,dW_t$$
 
 where:
 - $f(\cdot)$ is the **drift function** (deterministic component)
@@ -163,47 +162,34 @@ where:
 
 **Discrete Approximation (Euler-Maruyama):**
 
-$$
-Z_{t+\Delta t} = Z_t + f(Z_t, \mathbf{X}_t)\Delta t + g(Z_t, \mathbf{X}_t)\sqrt{\Delta t}\,\xi_t, \quad \xi_t \sim \mathcal{N}(0,1)
-$$
+$$Z_{t+\Delta t} = Z_t + f(Z_t, \mathbf{X}_t)\,\Delta t + g(Z_t, \mathbf{X}_t)\sqrt{\Delta t}\;\xi_t, \quad \xi_t \sim \mathcal{N}(0,1)$$
 
 ---
 
 ## 4. Workflow Overview
 
-```mermaid
----
-title: EmpiricalDynamics Workflow
----
-flowchart TB
-    raw["Raw Data<br/>Z(t)"]
-    compute["Compute<br/>dZ/dt"]
-    explore["Explore<br/>Dynamics"]
-    symbolic["Symbolic<br/>Search"]
-    
-    deriv["TVR/Spline<br/>Savgol/FD"]
-    func["f̂(Z,X)"]
-    
-    residual["Residual<br/>Analysis"]
-    diffusion["Estimate<br/>Diffusion"]
-    
-    validate["Validate<br/>Cross-Validation"]
-    simulate["Simulate<br/>Trajectory"]
-    report["Report<br/>Output"]
-    
-    raw --> compute --> explore --> symbolic
-    compute --> deriv
-    symbolic --> func
-    
-    explore --> residual
-    residual --> diffusion
-    func --> diffusion
-    
-    raw --> validate
-    residual --> validate
-    diffusion --> validate
-    
-    validate --> simulate --> report
+```
+Raw Data Z(t)
+    │
+    ▼
+Compute dZ/dt  ──►  TVR / Spline / Savgol / FD
+    │
+    ▼
+Explore Dynamics
+    │
+    ├──►  Symbolic Search  ──►  f̂(Z, X)
+    │                              │
+    ▼                              ▼
+Residual Analysis  ──►  Estimate Diffusion
+    │                         │
+    ▼                         ▼
+Validate (Cross-Validation)
+    │
+    ▼
+Simulate Trajectory
+    │
+    ▼
+Report Output
 ```
 
 ---
@@ -218,58 +204,81 @@ Computing reliable derivatives from noisy data is the critical first step. The p
 
 TVR solves the optimization problem:
 
-$$
-\hat{\dot{Z}} = \underset{\dot{Z}}{\arg\min} \left\| Z - \int_0^t \dot{Z}(\tau)\,d\tau \right\|_2^2 + \lambda \|\Delta \dot{Z}\|_1
-$$
+$$\hat{\dot{Z}} = \underset{\dot{Z}}{\arg\min} \left\lVert Z - \int_0^t \dot{Z}(\tau)\,d\tau \right\rVert_2^2 + \lambda \lVert\Delta \dot{Z}\rVert_1$$
 
 where:
 - The first term ensures reconstruction fidelity
 - The second term (total variation penalty) promotes piecewise smoothness
 - $\lambda$ controls the regularization strength
 
+#### Solver Architecture (v0.1.3+)
+
+Starting with version 0.1.3, the TVR implementation incorporates several robustness layers:
+
+**Internal Rescaling.** The optimization problem is internally rescaled by dividing $Z_{\text{centered}}$ by its standard deviation $s_Z$, bringing all values to $O(1)$. This ensures that solver tolerances are well-calibrated regardless of the data scale. The rescaling is algebraically exact — results are identical to the unscaled problem, but solvers converge more reliably.
+
+**Cascading Solver Chain.** A chain of solvers with diverse algorithmic families is tried in order:
+
+| Priority | Solver | Algorithm | Strengths |
+|----------|--------|-----------|-----------|
+| 1st | **CLARABEL** (default) | Interior point | High precision, robust convergence |
+| 2nd | **SCS** | Conic ADMM | Handles large-scale problems |
+| 3rd | **OSQP** | QP ADMM | Fast per-iteration, widely available |
+
+If the preferred solver achieves `"optimal"` status, the chain stops. If it returns `"optimal_inaccurate"`, the solution is saved but the chain continues seeking a better result. Only if all solvers fail does the function raise an error.
+
+**Solver Status Interpretation:**
+- `"optimal"`: The solver converged within its tolerances. Results are reliable.
+- `"optimal_inaccurate"`: The solver found a solution but did not meet strict tolerance criteria. For TVR this rarely affects derivative quality in a perceptible way, because internal rescaling keeps the problem well-conditioned. If degradation is observed, try a different preferred solver or adjust lambda manually.
+
 ```r
+# Default: uses CLARABEL with automatic lambda selection
 deriv_tvr <- compute_derivative(
-  y = data$Z,
-  time = data$time,
+  Z = data$Z,
+  t = data$time,
   method = "tvr",
-  lambda = "auto",  # Automatic regularization selection
-  solver = "osqp"   # Recommended solver
+  lambda = "auto",
+  solver = "clarabel"  # Default since v0.1.3
 )
 
 # Plot diagnostic
 plot_tvr_diagnostic(deriv_tvr)
 ```
 
-**Automatic Lambda Selection:**
+#### Lambda Cross-Validation
 
-The package implements several criteria for automatic $\lambda$ selection:
-- **GCV (Generalized Cross-Validation)**
-- **L-curve method**
-- **Discrepancy principle** (when noise level is known)
+The `select_lambda_cv_tvr()` function evaluates a grid of 30 lambda candidates using the same rescaling and solver chain. A consolidated status message is emitted at the end:
+
+```
+Lambda CV: 30/30 optimal, 0/30 inaccurate, 0/30 failed
+Lambda selected automatically: 2.2122e+00
+```
+
+#### TVR and Stochastic Differential Equations
+
+> **Important:** TVR penalizes total variation of the derivative, which effectively smooths out high-frequency components. In SDEs, the diffusion signature lives in those high-frequency residuals. As a consequence, the better TVR estimates the drift, the more it removes the information needed to recover the diffusion coefficient from residuals. For SDE applications, use `estimate_diffusion_qv()` (quadratic variation) to estimate diffusion directly from increments rather than from TVR residuals. See [Section 8.2](#82-diffusion-modeling) for details.
 
 ### 5.2 Alternative Methods
 
 | Method | Use Case | Parameters |
 |--------|----------|------------|
-| **Savitzky-Golay** | Smooth data, preserve peaks | `window`, `order` |
+| **Savitzky-Golay** | Smooth data, preserve peaks | `p` (polynomial order), `n` (window) |
 | **Smoothing Spline** | High noise, smooth underlying signal | `spar` |
 | **Finite Differences** | Clean data, fast computation | — |
 | **Spectral** | Periodic data only (Gibbs phenomenon warning) | — |
 
 ```r
 # Savitzky-Golay filter
-deriv_sg <- compute_derivative(y, time, method = "savgol", 
-                                window = 11, order = 3)
+deriv_sg <- compute_derivative(Z, time, method = "savgol", p = 3, n = 11)
 
 # Smoothing spline
-deriv_spline <- compute_derivative(y, time, method = "spline", 
-                                    spar = 0.7)
+deriv_spline <- compute_derivative(Z, time, method = "spline")
 
 # Finite differences
-deriv_fd <- compute_derivative(y, time, method = "fd")
+deriv_fd <- compute_derivative(Z, time, method = "finite_diff")
 
 # Spectral (periodic data ONLY)
-deriv_spec <- compute_derivative(y, time, method = "spectral")
+deriv_spec <- compute_derivative(Z, time, method = "spectral")
 ```
 
 ### 5.3 Automatic Method Selection
@@ -354,7 +363,7 @@ equation <- fit_specified_equation(
   "alpha + beta * Z + gamma * Z^2 + delta * X",
   data = data,
   derivative_col = "dZ",
-  method = "levenberg-marquardt",  # Robust optimization
+  method = "levenberg-marquardt",
   start = list(alpha = 0, beta = 1, gamma = -0.01, delta = 0.5)
 )
 
@@ -429,16 +438,45 @@ print(diag)
 
 ### 8.2 Diffusion Modeling
 
-Model the conditional variance (diffusion function):
+The package provides two approaches for estimating the diffusion coefficient $g(\cdot)$ of an SDE.
+
+#### Quadratic Variation (Recommended for SDE, v0.1.3+)
+
+The `estimate_diffusion_qv()` function estimates $g(\cdot)$ directly from the realized quadratic variation of increments, without relying on derivative residuals:
+
+$$\frac{(\Delta Z)^2}{\Delta t} \approx g^2(X) + O(\Delta t)$$
+
+This method is **recommended when TVR is used for derivatives**, because TVR smooths out the high-frequency components that carry the diffusion signature. Quadratic variation bypasses this entirely by working with the raw increments.
 
 ```r
-# Model conditional variance
+# Estimate diffusion via quadratic variation
+diff_qv <- estimate_diffusion_qv(
+  Z = data$Z,
+  t = data$time,
+  predictors = c("X", "absX"),
+  data = data,
+  method = "linear",
+  smooth_window = 21  # Rolling median window (must be odd)
+)
+
+# Predict diffusion values
+g_hat <- predict(diff_qv, newdata = data)
+```
+
+The raw per-step estimates $(\Delta Z)^2 / \Delta t$ are noisy (each is a single chi-squared realization), so a rolling median is applied internally before fitting the model.
+
+#### Residual-Based Estimation (Classical Approach)
+
+The classical approach models the conditional variance from drift residuals:
+
+```r
+# Model conditional variance from residuals
 var_model <- model_conditional_variance(
   residuals = resid,
   data = data,
   predictors = c("Z"),
-  method = "linear",  # or "quadratic", "symbolic"
-  transform = "absolute"
+  method = "linear",       # or "quadratic", "symbolic", "gam", "constant"
+  transform = "absolute"   # or "squared", "log_squared"
 )
 
 # Construct complete SDE
@@ -451,13 +489,16 @@ sde <- construct_sde(
 print(sde)
 ```
 
-**Diffusion Estimation Methods:**
+> **Note:** The residual-based approach works well when derivatives are computed with methods that preserve high-frequency structure (e.g., Savitzky-Golay, finite differences). When TVR is used, the residuals are over-smoothed and the diffusion signal is lost. In that case, use `estimate_diffusion_qv()` instead.
 
-| Method | Model Form | Use Case |
-|--------|------------|----------|
-| `linear` | $g(Z) = \sigma_0 + \sigma_1|Z|$ | Simple state-dependent volatility |
-| `quadratic` | $g(Z) = \sigma_0 + \sigma_1|Z| + \sigma_2 Z^2$ | More flexible |
-| `symbolic` | Discovered via symbolic regression | Maximum flexibility |
+**Diffusion Estimation Methods Comparison:**
+
+| Method | Source | Best When |
+|--------|--------|-----------|
+| **Quadratic variation** (`estimate_diffusion_qv`) | Raw increments $(\Delta Z)^2/\Delta t$ | TVR used for derivatives (default for SDE) |
+| **Residual linear** (`model_conditional_variance`) | Drift residuals | Non-TVR derivatives, simple models |
+| **Residual quadratic** | Drift residuals | Non-TVR derivatives, flexible models |
+| **Residual symbolic** | Drift residuals | Maximum flexibility, non-TVR |
 
 ### 8.3 Iterative GLS Estimation
 
@@ -465,36 +506,48 @@ When heteroscedasticity is significant, iterative Generalized Least Squares (GLS
 
 **Algorithm:**
 
-$$
-\begin{aligned}
-&\textbf{Input: } \text{Data } \{(Z_i, \mathbf{X}_i, \dot{Z}_i)\}_{i=1}^n, \text{ tolerance } \epsilon \\
-&\textbf{Initialize: } \hat{f}^{(0)} \leftarrow \text{OLS estimate} \\
-&\textbf{for } k = 1, 2, \ldots \textbf{ do:} \\
-&\quad 1. \ r_i^{(k)} \leftarrow \dot{Z}_i - \hat{f}^{(k-1)}(Z_i, \mathbf{X}_i) \\
-&\quad 2. \ \hat{g}^{(k)}(\cdot) \leftarrow \text{EstimateDiffusion}(|r^{(k)}|, Z, \mathbf{X}) \\
-&\quad 3. \ w_i^{(k)} \leftarrow 1/\hat{g}^{(k)}(Z_i, \mathbf{X}_i)^2 \\
-&\quad 4. \ \hat{f}^{(k)} \leftarrow \text{WeightedSymbolicSearch}(\dot{Z}, Z, \mathbf{X}; w^{(k)}) \\
-&\quad 5. \ \textbf{if } \|\hat{f}^{(k)} - \hat{f}^{(k-1)}\| < \epsilon \textbf{ then break} \\
-&\textbf{end for} \\
-&\textbf{Output: } \hat{f}^{(k)}, \hat{g}^{(k)}
-\end{aligned}
-$$
+> **Input:** Data $(Z_i, \mathbf{X}_i, \dot{Z}_i)$ for $i = 1, \ldots, n$; tolerance $\epsilon$
+>
+> **Initialize:** $\hat{f}^{(0)} \leftarrow$ OLS estimate
+>
+> **For** $k = 1, 2, \ldots$ **do:**
+> 1. $r_i^{(k)} \leftarrow \dot{Z}_i - \hat{f}^{(k-1)}(Z_i, \mathbf{X}_i)$
+> 2. $\hat{g}^{(k)}(\cdot) \leftarrow \text{EstimateDiffusion}(|r^{(k)}|, Z, \mathbf{X})$
+> 3. $w_i^{(k)} \leftarrow 1 / \hat{g}^{(k)}(Z_i, \mathbf{X}_i)^2$
+> 4. $\hat{f}^{(k)} \leftarrow \text{WeightedSymbolicSearch}(\dot{Z}, Z, \mathbf{X}; w^{(k)})$
+> 5. **If** $\| \hat{f}^{(k)} - \hat{f}^{(k-1)} \| < \epsilon$ **then break**
+>
+> **Final diffusion:** Estimate via quadratic variation (default) or residuals
+>
+> **Output:** $\hat{f}^{(k)}, \hat{g}^{(k)}$
+
+Starting with v0.1.3, the `estimate_sde_iterative()` function supports two diffusion estimation methods for the final output:
 
 ```r
-# Iterative GLS estimation
+# Iterative GLS with quadratic variation diffusion (default)
 sde <- estimate_sde_iterative(
-  drift_formula = "a + b * Z + c * Z^2",
+  target = dZ,
+  predictors = pred_data,
   data = data,
-  derivative_col = "dZ",
-  diffusion_formula = "sigma * (1 + tau * abs(Z))",
-  max_iter = 20,
-  tolerance = 1e-4
+  initial_drift = drift_eq,
+  max_iter = 8,
+  tol = 1e-3,
+  diffusion_method = "quadratic_variation",  # Default since v0.1.3
+  Z = data$Z,
+  t = data$time
 )
 
-# Check convergence
-print(sde$converged)
-print(sde$iterations)
+# Or with classical residual-based diffusion
+sde_residual <- estimate_sde_iterative(
+  target = dZ,
+  predictors = pred_data,
+  data = data,
+  initial_drift = drift_eq,
+  diffusion_method = "residual"  # Classical approach
+)
 ```
+
+> **Note:** Within the GLS loop, residual-based weights are always used (only relative scale matters for weighting). The `diffusion_method` parameter controls only the **final** diffusion estimate returned in the SDE model object.
 
 ---
 
@@ -606,9 +659,7 @@ cat(sde_latex)
 
 **Example Output:**
 
-$$
-\frac{dZ}{dt} = 0.4523 \cdot Z \left(1 - \frac{Z}{98.72}\right)
-$$
+$$\frac{dZ}{dt} = 0.4523 \cdot Z \left(1 - \frac{Z}{98.72}\right)$$
 
 ### Tables
 
@@ -658,13 +709,11 @@ export_results(results, output_dir = tempdir(),
 
 The Lorenz system (1963) represents a canonical test for chaotic ODE recovery:
 
-$$
-\begin{aligned}
-\frac{dx}{dt} &= \sigma(y - x) \\
-\frac{dy}{dt} &= x(\rho - z) - y \\
-\frac{dz}{dt} &= xy - \beta z
-\end{aligned}
-$$
+$$\frac{dx}{dt} = \sigma(y - x)$$
+
+$$\frac{dy}{dt} = x(\rho - z) - y$$
+
+$$\frac{dz}{dt} = xy - \beta z$$
 
 **Classical Parameters:** $\sigma = 10$, $\rho = 28$, $\beta = 8/3$
 
@@ -673,36 +722,20 @@ This system exhibits the famous "butterfly" strange attractor with sensitive dep
 #### Implementation
 
 ```r
-# ==============================================================================
-# HELL TEST - CHAOS: LORENZ SYSTEM
-# Deterministic Chaotic ODE Recovery (no stochastic noise)
-# ==============================================================================
-
 library(EmpiricalDynamics)
 library(JuliaCall)
 
 set.seed(42)
 
-# Configuration
 CONFIG <- list(
-  # Lorenz parameters (classical)
-  sigma = 10,
-  rho = 28,
-  beta = 8/3,
-  
-  # Simulation
-  n_obs = 5000,
-  dt = 0.005,          # Small step for precise RK4
+  sigma = 10, rho = 28, beta = 8/3,
+  n_obs = 5000, dt = 0.005,
   x0 = 1, y0 = 1, z0 = 1,
-  
-  # TVR
-  tvr_solver = "osqp",
+  tvr_solver = "clarabel",   # Interior point solver (v0.1.3+)
   tvr_lambda = "auto",
-  
-  # Symbolic search (aggressive for complex equations)
   complexity = 20,
   iterations = 1000,
-  parsimony = 0.0001   # Very low for exploration
+  parsimony = 0.0001
 )
 ```
 
@@ -710,14 +743,11 @@ CONFIG <- list(
 
 ```r
 lorenz <- function(state, sigma, rho, beta) {
-  x <- state[1]
-  y <- state[2]
-  z <- state[3]
-  
+  x <- state[1]; y <- state[2]; z <- state[3]
   c(
-    sigma * (y - x),           # dx/dt
-    x * (rho - z) - y,         # dy/dt
-    x * y - beta * z           # dz/dt
+    sigma * (y - x),
+    x * (rho - z) - y,
+    x * y - beta * z
   )
 }
 ```
@@ -730,120 +760,47 @@ rk4_step <- function(state, dt, sigma, rho, beta) {
   k2 <- lorenz(state + dt/2 * k1, sigma, rho, beta)
   k3 <- lorenz(state + dt/2 * k2, sigma, rho, beta)
   k4 <- lorenz(state + dt * k3, sigma, rho, beta)
-  
   state + dt/6 * (k1 + 2*k2 + 2*k3 + k4)
 }
 ```
 
-#### Full Simulation and Recovery Pipeline
+#### TVR Derivative Computation
 
 ```r
-# Simulate
-n <- CONFIG$n_obs
-dt <- CONFIG$dt
-time <- seq(0, by = dt, length.out = n)
+# With CLARABEL (v0.1.3+): zero warnings, clean convergence
+dX_tvr <- compute_derivative(Z = X, t = time, method = "tvr",
+                              lambda = "auto", solver = "clarabel")
+# Lambda CV: 30/30 optimal, 0/30 inaccurate, 0/30 failed
 
-X <- Y_ <- Z <- numeric(n)
-X[1] <- CONFIG$x0; Y_[1] <- CONFIG$y0; Z[1] <- CONFIG$z0
+dY_tvr <- compute_derivative(Z = Y, t = time, method = "tvr",
+                              lambda = "auto", solver = "clarabel")
 
-true_dX <- true_dY <- true_dZ <- numeric(n)
-
-for (i in 1:(n - 1)) {
-  state <- c(X[i], Y_[i], Z[i])
-  derivs <- lorenz(state, CONFIG$sigma, CONFIG$rho, CONFIG$beta)
-  
-  true_dX[i] <- derivs[1]
-  true_dY[i] <- derivs[2]
-  true_dZ[i] <- derivs[3]
-  
-  new_state <- rk4_step(state, dt, CONFIG$sigma, CONFIG$rho, CONFIG$beta)
-  X[i + 1] <- new_state[1]
-  Y_[i + 1] <- new_state[2]
-  Z[i + 1] <- new_state[3]
-}
-
-# Compute derivatives with TVR
-dX_tvr <- compute_derivative(Z = X, t = time, method = "tvr", 
-                              lambda = "auto", solver = "osqp")
-dY_tvr <- compute_derivative(Z = Y_, t = time, method = "tvr", 
-                              lambda = "auto", solver = "osqp")
-dZ_tvr <- compute_derivative(Z = Z, t = time, method = "tvr", 
-                              lambda = "auto", solver = "osqp")
-
-# Prepare dataset with transformations
-data_lorenz <- data.frame(
-  time = time, X = X, Y = Y_, Z = Z,
-  dX = dX_tvr$derivative, dY = dY_tvr$derivative, dZ = dZ_tvr$derivative,
-  XY = X * Y_, XZ = X * Z, YZ = Y_ * Z,
-  X2 = X^2, Y2 = Y_^2, Z2 = Z^2,
-  YmX = Y_ - X  # σ(Y-X) should emerge
-)
-
-# Symbolic search for each equation
-# dx/dt = σ(y - x) = 10(Y - X)
-results_dX <- julia_call("run_symbolic_search_robust",
-  "data.csv", "dX", c("X", "Y", "Z", "YmX"),
-  as.integer(CONFIG$complexity), as.integer(CONFIG$iterations),
-  CONFIG$parsimony, "")
-
-# dy/dt = x(ρ - z) - y = 28X - XZ - Y
-results_dY <- julia_call("run_symbolic_search_robust",
-  "data.csv", "dY", c("X", "Y", "Z", "XZ"),
-  as.integer(CONFIG$complexity), as.integer(CONFIG$iterations),
-  CONFIG$parsimony, "")
-
-# dz/dt = xy - βz = XY - 2.667Z
-results_dZ <- julia_call("run_symbolic_search_robust",
-  "data.csv", "dZ", c("X", "Y", "Z", "XY"),
-  as.integer(CONFIG$complexity), as.integer(CONFIG$iterations),
-  CONFIG$parsimony, "")
+dZ_tvr <- compute_derivative(Z = Z, t = time, method = "tvr",
+                              lambda = "auto", solver = "clarabel")
 ```
 
-#### Validation Metrics
+#### Observed Results (v0.1.3, CLARABEL + Rescaling)
 
-```r
-# R² against analytical truth
-metrics <- list(
-  dX_r2 = cor(true_dX, pred_dX, use = "complete.obs")^2,
-  dY_r2 = cor(true_dY, pred_dY, use = "complete.obs")^2,
-  dZ_r2 = cor(true_dZ, pred_dZ, use = "complete.obs")^2
-)
+| Equation | True Form | $R^2$ vs Truth | Solver Status |
+|----------|-----------|----------------|---------------|
+| $dx/dt$ | $10(y - x)$ | 0.937 | 30/30 optimal |
+| $dy/dt$ | $28x - xz - y$ | 0.960 | 30/30 optimal |
+| $dz/dt$ | $xy - 2.667z$ | 0.914 | 30/30 optimal |
+| **Average** | | **0.937** | |
 
-avg_r2 <- mean(c(metrics$dX_r2, metrics$dY_r2, metrics$dZ_r2))
-
-# Performance classification
-if (avg_r2 > 0.95) {
-  message("EXCELLENT: Chaotic system recovered with high precision")
-} else if (avg_r2 > 0.80) {
-  message("GOOD: Main structure captured")
-} else if (avg_r2 > 0.50) {
-  message("PARTIAL: Some equations recovered")
-} else {
-  message("INSUFFICIENT: Increase iterations or complexity")
-}
-```
-
-#### Expected Results
-
-| Equation | True Form | Expected Recovery | Target $R^2$ |
-|----------|-----------|-------------------|--------------|
-| $dx/dt$ | $10(y - x)$ | $\approx 10 \cdot \text{YmX}$ | $> 0.99$ |
-| $dy/dt$ | $28x - xz - y$ | $\approx 28X - XZ - Y$ | $> 0.99$ |
-| $dz/dt$ | $xy - 2.667z$ | $\approx XY - 2.667Z$ | $> 0.99$ |
+> **Note:** The $R^2$ values reflect the combined effect of TVR derivative estimation and symbolic regression (SymbolicRegression.jl, a stochastic genetic algorithm). The symbolic search introduces run-to-run variability. TVR itself recovers derivatives with near-perfect fidelity for this clean deterministic system.
 
 ---
 
-### 11.2 SDE Recovery: GLS Iterative with Symbolic Diffusion
+### 11.2 SDE Recovery: GLS Iterative with Quadratic Variation Diffusion
 
 This test validates recovery of both drift and diffusion functions from stochastic data.
 
 **Target SDE:**
 
-$$
-dZ_t = \underbrace{\left[a_f \sin(X_t) - b_f Z_t^3\right]}_{\text{Drift } f(X,Z)}\,dt + \underbrace{\left[a_g + b_g|X_t|\right]}_{\text{Diffusion } g(X)}\,dW_t
-$$
+$$dZ_t = \underbrace{\left[10\sin(X_t) - 2.5\,Z_t^3\right]}_{\text{Drift } f(X,Z)}\,dt + \underbrace{\left[0.10 + 0.06\,|X_t|\right]}_{\text{Diffusion } g(X)}\,dW_t$$
 
-**Default Parameters:** 
+**Parameters:**
 - Drift: $a_f = 10$, $b_f = 2.5$ (scaled by `drift_scale = 5.0`)
 - Diffusion: $a_g = 0.1$, $b_g = 0.06$ (scaled by `diff_scale = 0.2`)
 
@@ -851,232 +808,61 @@ $$
 
 ```r
 CONFIG <- list(
-  # Simulation - Higher SNR for feasible recovery
   n_obs = 5000,
-  dt = 0.005,              # Smaller dt = more precise Euler-Maruyama
-  drift_scale = 5.0,       # Stronger drift
-  diff_scale = 0.2,        # Weaker diffusion
-  
-  # TVR
-  tvr_solver = "osqp",
+  dt = 0.005,
+  drift_scale = 5.0,
+  diff_scale = 0.2,
+  tvr_solver = "clarabel",   # v0.1.3+
   tvr_lambda = "auto",
-  
-  # Iterative GLS
   gls_max_iter = 8,
   gls_tol = 0.001,
-  
-  # Symbolic search - Drift
   drift_complexity = 20,
   drift_iterations = 600,
-  drift_parsimony = 0.0002,
-  
-  # Symbolic search - Diffusion
-  diff_complexity = 12,
-  diff_iterations = 400,
-  diff_parsimony = 0.0005
-)
-
-# Scaled parameters
-a_drift <- 2 * CONFIG$drift_scale      # = 10.0
-b_drift <- 0.5 * CONFIG$drift_scale    # = 2.5
-a_diff <- 0.5 * CONFIG$diff_scale      # = 0.1
-b_diff <- 0.3 * CONFIG$diff_scale      # = 0.06
-```
-
-#### Euler-Maruyama Simulation
-
-```r
-n <- CONFIG$n_obs
-dt <- CONFIG$dt
-time <- seq(0, by = dt, length.out = n)
-X <- 3 * sin(time * 0.5)  # Exogenous forcing
-
-Z <- numeric(n)
-Z[1] <- 0
-true_drift <- true_diff <- numeric(n)
-
-for (i in 1:(n - 1)) {
-  f_t <- a_drift * sin(X[i]) - b_drift * Z[i]^3
-  g_t <- a_diff + b_diff * abs(X[i])
-  
-  true_drift[i] <- f_t
-  true_diff[i] <- g_t
-  
-  dW <- rnorm(1, mean = 0, sd = sqrt(dt))
-  Z[i + 1] <- Z[i] + f_t * dt + g_t * dW
-}
-
-# Signal-to-Noise Ratio
-signal_mag <- mean(abs(true_drift)) * dt
-noise_mag <- mean(true_diff) * sqrt(dt)
-snr <- signal_mag / noise_mag
-```
-
-#### Iterative GLS Algorithm
-
-```r
-# Expression evaluation helper
-eval_expression <- function(expr, data) {
-  env <- new.env(parent = baseenv())
-  env$sin <- base::sin; env$cos <- base::cos; env$abs <- base::abs
-  env$exp <- base::exp; env$log <- base::log; env$sqrt <- base::sqrt
-  for (nm in names(data)) env[[nm]] <- data[[nm]]
-  
-  tryCatch({
-    result <- eval(parse(text = expr), envir = env)
-    if (length(result) == 1) rep(result, nrow(data)) else result
-  }, error = function(e) rep(NA, nrow(data)))
-}
-
-# Initial drift search
-drift_results <- julia_call(
-  "run_symbolic_search_robust",
-  "data.csv", "dZ", c("X", "Z", "sinX", "Z3", "absX"),
-  as.integer(CONFIG$drift_complexity),
-  as.integer(CONFIG$drift_iterations),
-  CONFIG$drift_parsimony, ""
-)
-
-current_drift_expr <- (drift_results %>% arrange(loss) %>% slice(1))$expression
-drift_pred <- eval_expression(current_drift_expr, data_full)
-residuals_current <- data_full$dZ - drift_pred
-
-prev_rmse <- sqrt(mean(residuals_current^2, na.rm = TRUE))
-converged <- FALSE
-best_drift_expr_gls <- current_drift_expr
-
-for (iter in 1:CONFIG$gls_max_iter) {
-  
-  # Step 5a: Estimate diffusion from current residuals
-  diff_model <- model_conditional_variance(
-    residuals = residuals_current,
-    predictors = c("X", "absX"),
-    data = data_full,
-    method = "linear",
-    transform = "absolute"
-  )
-  
-  sigma_pred <- predict(diff_model, newdata = data_full)
-  sigma_pred[sigma_pred < 0.01] <- 0.01  # Floor
-  
-  # Step 5b: Compute GLS weights
-  weights <- 1 / (sigma_pred^2)
-  weights <- weights / mean(weights)  # Normalize
-  
-  # Step 5c: Re-estimate drift with weights
-  data_weighted <- data_full
-  data_weighted$dZ_weighted <- data_full$dZ * sqrt(weights)
-  
-  drift_results_iter <- julia_call(
-    "run_symbolic_search_robust",
-    "data_weighted.csv", "dZ", pred_drift,
-    as.integer(CONFIG$drift_complexity),
-    as.integer(max(200, CONFIG$drift_iterations / 2)),
-    CONFIG$drift_parsimony * 2, ""
-  )
-  
-  new_drift_expr <- (drift_results_iter %>% arrange(loss) %>% slice(1))$expression
-  
-  # Step 5d: Update residuals
-  drift_pred <- eval_expression(new_drift_expr, data_full)
-  residuals_current <- data_full$dZ - drift_pred
-  
-  current_rmse <- sqrt(mean(residuals_current^2, na.rm = TRUE))
-  improvement <- (prev_rmse - current_rmse) / prev_rmse * 100
-  
-  # Store best
-  if (current_rmse < prev_rmse || iter == 1) {
-    best_drift_expr_gls <- new_drift_expr
-    best_diff_model <- diff_model
-  }
-  
-  # Check convergence
-  if (abs(improvement) < CONFIG$gls_tol * 100) {
-    converged <- TRUE
-    break
-  }
-  
-  prev_rmse <- current_rmse
-  current_drift_expr <- new_drift_expr
-}
-```
-
-#### Symbolic Diffusion Search
-
-```r
-# Target for diffusion: |residuals| / sqrt(dt) with smoothing
-resid_magnitude <- abs(residuals_final) / sqrt(dt)
-
-# Median smoothing for robustness
-smooth_resid <- function(x, k = 21) {
-  n <- length(x)
-  result <- numeric(n)
-  half_k <- floor(k / 2)
-  for (i in 1:n) {
-    start <- max(1, i - half_k)
-    end <- min(n, i + half_k)
-    result[i] <- median(x[start:end])
-  }
-  result
-}
-
-resid_smoothed <- smooth_resid(resid_magnitude, k = 21)
-
-# Symbolic search for diffusion
-diff_results <- julia_call(
-  "run_symbolic_search_robust",
-  "data_diff.csv", "sigma",
-  c("X", "absX"),
-  as.integer(CONFIG$diff_complexity),
-  as.integer(CONFIG$diff_iterations),
-  CONFIG$diff_parsimony, ""
+  drift_parsimony = 0.0002
 )
 ```
 
-#### Validation Metrics
+#### Diffusion Estimation via Quadratic Variation (v0.1.3+)
 
 ```r
-metrics <- list(
-  # Drift metrics
-  drift_r2_tvr = cor(data_full$dZ, drift_final, use = "complete.obs")^2,
-  drift_r2_true = cor(data_full$true_drift, drift_final, use = "complete.obs")^2,
-  drift_rmse = sqrt(mean((data_full$true_drift - drift_final)^2, na.rm = TRUE)),
-  
-  # Diffusion metrics
-  diff_r2_true = cor(data_full$true_diff, diff_final, use = "complete.obs")^2,
-  diff_rmse = sqrt(mean((data_full$true_diff - diff_final)^2, na.rm = TRUE))
+# After GLS iterative drift refinement, estimate diffusion
+# directly from increments (bypasses the TVR-diffusion tension)
+diff_model <- estimate_diffusion_qv(
+  Z = Z,
+  t = time,
+  predictors = c("X", "absX"),
+  data = data_full,
+  method = "linear"
 )
 
-# Performance evaluation
-drift_ok <- metrics$drift_r2_true > 0.75
-diff_ok <- metrics$diff_r2_true > 0.30
-
-if (drift_ok && diff_ok) {
-  message("SUCCESS: Both components recovered")
-} else if (drift_ok) {
-  message("PARTIAL: Drift OK, diffusion insufficient")
-} else if (diff_ok) {
-  message("PARTIAL: Diffusion OK, drift insufficient")
-} else {
-  message("INSUFFICIENT: Both components need improvement")
-}
+diff_final <- predict(diff_model, newdata = data_full)
 ```
 
-#### Expected Results
+#### Observed Results (v0.1.3, CLARABEL + Quadratic Variation)
 
-| Component | True Form | Target $R^2$ | Notes |
-|-----------|-----------|--------------|-------|
-| **Drift** | $10\sin(X) - 2.5Z^3$ | $> 0.75$ | Easier to recover |
-| **Diffusion** | $0.1 + 0.06|X|$ | $> 0.30$ | Harder due to noise |
+| Component | True Form | $R^2$ vs Truth | RMSE | Method |
+|-----------|-----------|----------------|------|--------|
+| **Drift** | $10\sin(X) - 2.5Z^3$ | 0.841 | 0.547 | TVR + GLS iterative |
+| **Diffusion** | $0.10 + 0.06 \vert X \vert$ | **0.985** | 0.063 | Quadratic variation |
 
-**Diagnostic Summary:**
+#### Historical Comparison: Diffusion Estimation Methods
 
-| Metric | Interpretation |
-|--------|----------------|
-| SNR $> 1$ | Signal dominates noise (recoverable) |
-| SNR $< 0.5$ | Challenging recovery conditions |
-| GLS Converged | Iterative refinement successful |
-| Iterations $< 5$ | Fast convergence |
+| Version | Solver | Diffusion Method | Drift $R^2$ | Diffusion $R^2$ |
+|---------|--------|------------------|-------------|-----------------|
+| Pre-CVXR 1.8 | OSQP (fallback to savgol) | Residual-based | 0.864 | 0.591 |
+| v0.1.3 | OSQP + rescaling | Residual-based | 0.887 | 0.070 |
+| v0.1.3 | CLARABEL + rescaling | Residual-based | 0.841 | 0.005 |
+| **v0.1.3** | **CLARABEL + rescaling** | **Quadratic variation** | **0.841** | **0.985** |
+
+> **Key insight:** The table above demonstrates the fundamental tension between TVR and residual-based diffusion estimation. As the TVR solver improves (OSQP → CLARABEL), the drift benefits but the residual-based diffusion collapses (0.591 → 0.005) because TVR removes the high-frequency signal that carries the diffusion signature. Quadratic variation resolves this completely by estimating diffusion from raw increments, achieving $R^2 = 0.985$ regardless of TVR quality.
+
+#### Signal-to-Noise Ratio
+
+| Metric | Value | Interpretation |
+|--------|-------|----------------|
+| SNR | 0.29 | Challenging recovery conditions (noise dominates signal) |
+| GLS Iterations | 8 | Maximum iterations reached |
+| GLS Converged | Variable | Depends on stochastic search |
 
 ---
 
@@ -1086,10 +872,11 @@ if (drift_ok && diff_ok) {
 
 | Practice | Rationale |
 |----------|-----------|
-| Start with TVR | Most robust for economic/social science data |
+| Start with TVR using CLARABEL | Most robust solver for convex optimization |
 | Use `suggest_differentiation_method()` | Data-driven method selection |
 | Always plot diagnostics | Verify derivative quality visually |
 | Check sampling frequency | Use `diagnose_sampling_frequency()` |
+| For SDE: estimate diffusion via QV | TVR residuals lose diffusion signal |
 
 ### Equation Discovery
 
@@ -1098,7 +885,16 @@ if (drift_ok && diff_ok) {
 | Use theory when available | `fit_specified_equation()` is more reliable |
 | Prefer parsimony | Simpler equations generalize better |
 | Run multiple searches | Compare results for robustness |
-| Validate thoroughly | Don't trust single-run results |
+| Validate thoroughly | Do not trust single-run results |
+
+### SDE Estimation
+
+| Practice | Rationale |
+|----------|-----------|
+| Use `estimate_diffusion_qv()` for diffusion | Robust to TVR smoothing |
+| Use residual-based weights in GLS loop | Only relative scale matters for weighting |
+| Check SNR before interpreting results | Low SNR limits recovery |
+| Compare with `diffusion_method = "residual"` | Sanity check |
 
 ### Validation
 
@@ -1146,12 +942,4 @@ if (drift_ok && diff_ok) {
 
 ---
 
-## Session Information
-
-```r
-sessionInfo()
-```
-
----
-
-*Documentation generated for EmpiricalDynamics package. For issues and contributions, please visit the [GitHub repository](https://github.com/your-repo/EmpiricalDynamics).*
+*Documentation for EmpiricalDynamics v0.1.3. For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
