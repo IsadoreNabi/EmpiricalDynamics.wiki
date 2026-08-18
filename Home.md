@@ -549,6 +549,76 @@ sde_residual <- estimate_sde_iterative(
 
 > **Note:** Within the GLS loop, residual-based weights are always used (only relative scale matters for weighting). The `diffusion_method` parameter controls only the **final** diffusion estimate returned in the SDE model object.
 
+### What changed in v0.1.8: convergence, selection, and the weights
+
+**The convergence test.** Until v0.1.8 step 5 above was implemented by comparing
+the *named coefficients* of successive drift equations. An equation produced by
+a symbolic search carries its constants as literals -- `(Z * Z) * 3.93`, not
+`(Z * Z) * a` -- so it has no coefficients to compare, and the comparison
+returned `Inf` even when handed the same equation twice. No positive tolerance
+exceeds `Inf`, so the loop never broke early: it always ran to `max_iter`.
+
+Convergence now requires **two** conditions at once:
+
+1. the relative change of the **weighted deviance** -- the quantity the GLS loop
+   is actually minimising, measured under the weights of the iteration rather
+   than with an unweighted RMSE, and
+2. the relative distance between **successive fitted functions**.
+
+Either alone has a failure mode the other covers. On a production run the
+objective moved 0.065% between two iterations whose predictions differed by
+9.2%, while the structure changed and moved *away* from the known truth: a test
+on the objective alone would have stopped there. A criterion that cannot be
+evaluated, because a candidate predicts non-finite values, is reported as such
+rather than standing in for a convergence that never arrives.
+
+**Which iteration comes back.** The function used to return the last iteration.
+It now returns the one chosen over the whole trajectory, and the rule was
+settled by a pre-registered comparison over sixteen real trajectories against a
+known truth rather than by argument. The default is
+`selection = "blocked_cv"`: contiguous blocks -- these series have serial
+dependence, and a randomly held-out point sits between its own neighbours --
+with the constants **refitted** on the training blocks and the candidate scored
+on the block held out. Refitting is what makes the split informative; without it
+the equation is unchanged by the split and the held-out error is the in-sample
+error cut into pieces. `selection = "deviance"` ranks by weighted deviance under
+the final weights, and is what the default falls back to when no block can be
+scored.
+
+Note that candidate deviances from *different* iterations are not comparable
+with one another: the GLS weights change every round, so each is computed on a
+different scale. That is why the choice is made once at the end, under one set
+of weights, and not kept as a running best.
+
+**The returned `sde_model` now carries its own audit:** `converged`,
+`converged_at`, `stop_reason` (`"converged"`, `"max_iter"` or `"non_finite"`),
+`history` with one entry per iteration, `selected_iteration`,
+`selection_scores`, `selection_criterion`, `selection_excluded` (candidates
+dropped for predicting non-finite values) and `selection_is_in_sample`.
+`converged` is now a recorded fact; it used to be inferred from the iteration
+count, which made it always `FALSE`.
+
+```r
+sde <- estimate_sde_iterative(
+  target = dZ, predictors = pred_data, data = data,
+  max_iter = 8, tol = 1e-3,
+  selection = "blocked_cv"   # default; "deviance" also available
+)
+
+sde$converged        # TRUE / FALSE, recorded rather than inferred
+sde$stop_reason      # why the loop ended
+sde$selected_iteration
+length(sde$history)  # the whole trajectory is kept
+```
+
+**Weights in the Julia search.** `symbolic_search(backend = "julia")` accepted a
+`weights` argument and did not use it: both Julia arms built the search from `X`
+and `y` alone. Because `symbolic_search_weighted()` is what the GLS loop calls,
+asking for a weighted fit could silently cancel the very step that produces the
+weights. The weights now travel through a `Dataset`, verified on two halves
+obeying different laws -- with weights of 1000 and 1e-6 the search recovers the
+law of the heavy half rather than a compromise between them.
+
 ---
 
 ## 9. Validation Framework
@@ -893,6 +963,10 @@ diff_final <- predict(diff_model, newdata = data_full)
 |----------|-----------|
 | Use `estimate_diffusion_qv()` for diffusion | Robust to TVR smoothing |
 | Use residual-based weights in GLS loop | Only relative scale matters for weighting |
+| Declare convergence only when the objective **and** the iterate have both settled | Either alone stops on a run that is still moving: measured, the objective moved 0.065% while the fitted function moved 9.2% |
+| Compare candidates of a trajectory under **one** set of weights | The GLS weights change every iteration, so deviances computed under their own weights are not comparable |
+| Refit the constants when cross-validating a discovered equation | Its constants are literals, so a split that does not re-estimate them leaves the model unchanged and measures nothing new |
+| Never define a name twice in `R/` | Collation decides which one wins, silently, and the dead copy is the one people read and edit |
 | Check SNR before interpreting results | Low SNR limits recovery |
 | Compare with `diffusion_method = "residual"` | Sanity check |
 
