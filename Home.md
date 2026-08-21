@@ -318,6 +318,41 @@ plot_bivariate(data, x = "Z", y = "dZ")
 plot_surface_3d(data, x1 = "Z", x2 = "X", y = "dZ")
 ```
 
+### What changed in v0.1.10: the winning fit is published, not just its name
+
+For each predictor `explore_dynamics()` estimates a linear, a quadratic and a cubic
+model, compares them by AIC and picks one. Until v0.1.10 it stored only the winner's
+**name** (`nonlin_<pred>`) and the correlation, and discarded the three fitted objects
+on the next iteration of the loop. A caller was therefore told *that* a relation is
+curved and never *how* — which is enough to describe a shape and not enough to ask
+anything of it.
+
+The question that motivated the change makes the gap concrete: **is the fitted curve
+monotone over the range that was actually observed?** That is a different question
+from whether it is curved, since a quadratic can rise throughout its observed range or
+turn inside it, and it cannot be answered from a name.
+
+The winning fit is now published under `fit_<pred>`:
+
+```r
+exploration <- explore_dynamics(data, response = "dZ", predictors = c("Z", "X", "Y"))
+
+exploration$fit_Z$form             # "linear", "quadratic" or "cubic"
+exploration$fit_Z$degree           # 1, 2 or 3
+exploration$fit_Z$coefficients     # ascending powers of the predictor
+exploration$fit_Z$predictor_range  # the range over which it was estimated
+exploration$fit_Z$aic              # the three compared values, not just the winner's
+```
+
+**Nothing new is estimated.** What changes is that what was already computed survives
+the loop. The three AIC values travel together on purpose: a selection reported without
+the values it selected among is a verdict whose margin the reader cannot see.
+
+**A caveat that belongs with the number.** The AIC comparison labels a genuinely linear
+relation "linear" about 78 % of the time in the package's own simulations, so `form` is
+a selection and not a measurement. Use `aic` to see how close the contest was before
+building on the label.
+
 ---
 
 ## 7. Equation Discovery
