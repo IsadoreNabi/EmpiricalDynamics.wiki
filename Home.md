@@ -2,7 +2,7 @@
 
 [![CRAN Status](https://www.r-pkg.org/badges/version/EmpiricalDynamics)](https://cran.r-project.org/package=EmpiricalDynamics)
 [![R Package](https://img.shields.io/badge/R-Package-blue.svg)](https://www.r-project.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Julia Backend](https://img.shields.io/badge/Julia-Backend-green.svg)](https://julialang.org/)
 
 ---
@@ -727,6 +727,108 @@ qual_check <- check_qualitative_behavior(
 print(qual_check)
 ```
 
+#### What changed in v0.1.11: a Bayesian fit is swept through its draws, and a substitution that does nothing is refused
+
+`analyze_bifurcations()` varies a fitted coefficient by writing it into
+`$coefficients` and evaluating the object through its own `predict()`. For an
+`lm` the coefficients *are* the model, so the write reaches `predict()`. For an
+`rstanarm` fit -- whose class is `stanreg, glm, lm`, deliberately, so that
+generic code keeps working -- `$coefficients` is a posterior median, a *summary*
+of the draws that `predict()` actually reads. The write was discarded in
+silence, and the sweep returned a correctly shaped table with the same fixed
+point at every parameter value. Measured on a quadratic fit sweeping `I(Z^2)`
+over six values: the `lm` gave four distinct fixed points agreeing with
+`polyroot()` to eight figures; the `stanreg` gave `6.794909` six times.
+
+**The substitution is now verified rather than assumed.** Before the sweep runs,
+the requested override must actually move the predictions somewhere on the
+search grid -- checked after establishing that `predict()` is reproducible at
+all, since a prediction that is not reproducible cannot testify about anything.
+The check is on the object's *behaviour*, never on its class name, so it catches
+any future class with the same property. Four typed conditions, all inheriting
+from `ed_error`, name the causes apart:
+
+| condition | what it means |
+| --- | --- |
+| `ed_substitution_ignored` | the object's `predict()` does not read `$coefficients` |
+| `ed_substitution_inert` | the coefficient multiplies a term identically zero over the search range |
+| `ed_uncertifiable_substitution` | draws are present but do not compose back into the object's own `predict()` |
+| `ed_prediction_nondeterministic` | `predict()` does not return the same values twice |
+
+`analyze_bifurcations()` raises these at once instead of recording `n_param`
+copies of them in `$status`: they are properties of the object, not of the
+parameter value.
+
+**A fit carrying posterior draws is now served through them.** Objects are
+recognised by whether they can produce a draws matrix covering their own
+coefficients, and the route is certified against the object's own `predict()`
+before it is used: the design matrix is rebuilt by the model's own terms --
+`predvars`, `xlevels`, `contrasts`, so `I()` terms, factors and data-dependent
+bases come out as fitted -- and the per-draw predictions must average back to
+exactly what `predict()` returns, or the sweep is refused. `predict()` therefore
+remains the referent it became in v0.1.9; what changed is that it now certifies
+the evaluation instead of performing it.
+
+##### Which counterfactual "move the coefficient to v" means
+
+For a point estimate this is a clean substitution. For a posterior it is not,
+and the reading is stated because anything printed downstream depends on it. The
+coordinate is **set to `v` in every draw**, with the rest of the uncertainty left
+exactly as estimated: the interventional reading, `do(beta = v)`. It is not the
+conditional reading -- keeping only the draws that happen to agree with `v` --
+because a bifurcation parameter is imposed rather than observed, because
+conditioning would drag the other coefficients along their posterior correlation
+and confound the sweep with a reweighting, and because it would run out of draws
+at exactly the extreme parameter values a bifurcation diagram exists to visit.
+Nor is it a collapse to a point estimate, which would return the `lm` answer
+under a Bayesian label.
+
+**So the answer at each parameter value is a distribution of fixed points, not a
+number, and the returned shape differs.**
+
+```r
+fit <- rstanarm::stan_glm(dZ ~ I(Z) + I(Z^2), data = d)
+
+bif <- analyze_bifurcations(
+  fit, variable = "Z", parameter = "I(Z^2)",
+  param_range = c(-0.30, -0.15), n_param = 6,
+  z_range = c(0.5, 6),
+  n_draws = 200,      # draws swept per parameter value
+  interval = 0.9      # width of the reported posterior interval
+)
+
+bif$posterior        # TRUE -- the switch to read before anything else
+bif$summary          # one row per parameter value per branch: this is what to print
+bif$data             # raw per-draw rows, with a `draw` column
+```
+
+`$summary` carries `fixed_point` (the posterior median),
+`fixed_point_lower`/`fixed_point_upper`, `stability`, `prob_stability`,
+`n_fixed_points` and `prob_n_fixed_points`. **Print `prob_n_fixed_points`**: the
+interval is computed only over the draws that agreed on *how many* fixed points
+there are, and near a saddle-node that fraction falls. An interval published
+without it reads as unconditional and is not.
+
+> **`nrow(bif$data)` is not a count of fixed points.** It is fixed points times
+> draws. `$status$n_fixed_points` is the count most draws agreed on, and
+> `ed_consensus_fixed_points()` is exported to perform that reduction on the
+> output of `analyze_fixed_points()` directly.
+
+`check_qualitative_behavior()` compares an expected number of fixed points
+against that modal count, not against the number of rows.
+
+**For a point estimate -- `lm`, `glm`, `nls`, `symbolic_equation` -- nothing
+about the returned shape changes.**
+
+Two smaller repairs travel with this one. The `"exogenous_values"` and
+`"coefficient_values"` attributes now accompany an empty result too; they were
+attached only when a fixed point was found, so "no fixed point under `W = 2`"
+came back without the record of what `W` was held at, and that statement is as
+conditional as any other. And the gate that existed could not have caught the
+defect above: it checked the shape and the types of the returned table, and the
+table was correctly shaped. The suite now asserts that the fixed points **vary**
+along the sweep, which is the whole content of the word "bifurcation".
+
 ### 9.4 Comprehensive Validation
 
 ```r
@@ -1051,4 +1153,4 @@ diff_final <- predict(diff_model, newdata = data_full)
 
 ---
 
-*Documentation for EmpiricalDynamics v0.1.3. For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
+*Documentation for EmpiricalDynamics v0.1.11. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
