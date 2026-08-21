@@ -355,6 +355,43 @@ building on the label.
 
 ---
 
+### What changed in v0.1.12: four verdicts that were never measured
+
+**A tertile that was never fitted voted in the saturation test.** The slope
+vector was initialised with `numeric(3)`, so a group of five points or fewer --
+or of none at all, which the equal-width fallback grouping can produce --
+entered the monotonicity comparison with a slope of exactly `0`. The guard was
+`!any(is.na(slopes))`, which catches only the rarer zero-variance case.
+Measured on group sizes 48/8/1, the slopes entering the test were
+`(2.7154, 2.3525, 0.0000)` against the honest `(2.7154, 2.3525, NA)`, and the
+function announced "Possible saturation/logistic behavior" where the honest
+computation says nothing -- into `suggestions`, which is what a user reads to
+choose a functional form. An unfitted group is now `NA`.
+
+**`include` as a subset was a hard error.** The documented call
+`include = c("timeseries", "phase")` raised `'length = 2' in coercion to
+'logical(1)'` on every R from 4.3 onward, because the code asked
+`include == "all" || "phase" %in% include`. It now works, and a name outside
+the set is an error rather than a block that quietly does not run.
+
+**With no time-like column a broken plot was handed back.** Auto-detection ends
+in `intersect(candidates, names(data))[1]`, which is `NA_character_` and not
+`NULL` when nothing matches, while the guard downstream tests `is.null()`. A
+ggplot was built around `.data[[NA_character_]]`, and ggplot2 does not evaluate
+aesthetics until the plot is drawn, so the function returned normally and the
+error surfaced later, far from its cause.
+
+**Interaction pairs that were not significant left no trace.** The p-value was
+stored inside the significance test, so a pair tested and found flat could not
+be told from a pair never tested, and on additive data `statistics` came back
+empty. Every pair tested is now recorded. The 0.05 threshold is fixed and
+**uncorrected for multiplicity** -- six predictors means fifteen tests, and a
+probability near 0.54 of at least one spurious announcement under the null --
+which is now documented, with all p-values returned so a caller can apply the
+correction they can defend.
+
+---
+
 ## 7. Equation Discovery
 
 ### 7.1 Automated Symbolic Search
@@ -674,6 +711,102 @@ cv <- cross_validate(
 print(cv)
 plot(cv)
 ```
+
+#### What changed in v0.1.12: what the figure measures, and on which rows
+
+Five defects, all of the same family as the one repaired in v0.1.11 -- a well
+formed number that means something other than what it says. **None of them
+affects the recovery scripts**, which call `compute_derivative()` and
+`symbolic_search()` and never touch cross-validation.
+
+**`method = "rolling"` was not walk-forward.** The fold generator computed an
+expanding training window and `cross_validate()` discarded it, training on
+`setdiff(seq_len(n), test_idx)` -- everything outside the test block, the
+future included. Measured at n = 50, k = 5, horizon = 1: fold 1 tested row 9
+and trained on 41 rows that come after it, and 45 of the 50 rows were never
+held out by any fold. Its windows could also run past the end of the data:
+`create_rolling_folds(50, 5, 20)` returned indices up to 89 on 50 rows.
+
+Each method now states its own training rows, the rolling test windows tile
+the tail of the series, and the training set is shaped by a new argument:
+
+```r
+cv <- cross_validate(
+  equation, data = data, response = "dZ", k = 5,
+  method  = "rolling",
+  horizon = 4,             # rows per test window
+  window  = "expanding"    # or "rolling"; "sliding" is the same thing
+)
+
+cv$train_indices   # the rows each fold trained on -- for "rolling", the past alone
+```
+
+`"rolling"` and `"sliding"` name one method in two literatures; both are
+accepted. `method = "block"` also stepped by `floor(n / k)` from row 1 and
+truncated to k starts, so at n = 50, k = 3 rows 49 and 50 were held out by
+nobody; the blocks now partition every row, and a `block_size` inconsistent
+with `k` is refused with the arithmetic that refuses it instead of returning a
+short list of folds that made the loop die with "subscript out of bounds".
+
+**R-squared was measured against a benchmark that had seen the answers.**
+`ss_tot` was taken around the mean of the *test* fold -- a constant computable
+only once the held-out values are known, therefore unavailable to any
+procedure being validated; a different quantity in every fold, so the average
+over folds averaged incommensurable things; and exactly zero when the test
+fold has one row, which is what `"rolling"` with the default horizon produces.
+The per-fold R-squared came back `-Inf`, five times out of five.
+
+It is now taken around the mean of each fold's **training** rows: the constant
+a caller would have predicted without fitting anything. Two exact identities
+follow, and both are asserted in the suite -- **a model that predicts the
+training mean scores 0, and a perfect model scores 1**. Under the old
+definition the first could not even be written. `r_squared_pooled` is added as
+a ratio of sums rather than a mean of ratios, since `E[A/B]` is not
+`E[A]/E[B]`.
+
+**A fold that failed to refit was dropped in silence.** `na.rm = TRUE` on the
+summaries meant a mean over the two folds that converged printed exactly like
+a mean over five, `$k` still said five, and nothing in the object recorded the
+failures. But a fold failing is a *result*: an optimiser that does not
+converge on three training subsets out of five is reporting that the equation
+is fragile, and averaging over the folds where it did converge is conditioning
+on success.
+
+| field | what it is |
+| --- | --- |
+| `mean_rmse`, `sd_rmse`, `mean_mae`, `mean_r_squared` | the k-fold figures. **`NA` unless all k folds produced one**, and `NA` propagates |
+| `rmse_given_converged`, `mae_given_converged`, `r_squared_given_converged` | the same errors over the folds that refitted -- conditional, read with `prob_converged` |
+| `prob_converged`, `n_folds_ok` | how much of the procedure succeeded |
+| `rmse_with_fallback`, `r_squared_pooled_with_fallback` | the error of the **procedure**: a failed fold is scored at the naive benchmark, contributing exactly zero to the pooled R-squared |
+| `failures` | each failure's message, named by fold; empty when nothing failed |
+| `ss_res`, `ss_tot` | per fold, so a nearly degenerate benchmark is visible |
+
+**A `glm` was cross-validated as a gaussian `lm`.** `inherits(equation, "lm")`
+is `TRUE` for a `glm`, so it fell into the branch that refits with
+`stats::lm()`: family and link discarded without a word. On a poisson fit the
+reported RMSE was 2.9511, which is to four decimals what a gaussian `lm` gives;
+a genuine poisson refit gives 2.6111. This is the same class-inheritance blind
+spot v0.1.11 repaired in `analyze_fixed_points()`, in the other half of the
+same file. A `glm` is now refitted as a `glm`; a fit carrying posterior draws
+is refused with an `"ed_refit_substitutes_estimator"` condition rather than
+refitted by maximum likelihood under the label of the fit handed in.
+
+**Observation weights were validated, sliced per fold, and then dropped** by
+the `lm` branch. Measured with weights of 1000 on five of sixty rows, the
+cross-validated RMSE was identical to the last decimal with and without. Both
+the `lm` and `glm` paths now refit under each fold's own training weights.
+
+> **What the figure does and does not mean.** When the response is a
+> numerically estimated derivative -- the usual case here -- the folds are not
+> independent. `compute_derivative()` builds each `dZ[t]` from neighbouring
+> rows: a window for `"savgol"` and `"spline"`, the whole series for `"tvr"`.
+> A held-out row's response is therefore partly a function of training rows'
+> predictors. This does not bias a comparison between candidate equations,
+> which all receive the same favour, but the figure is **not** the error to
+> expect on a fresh series, and least of all on a forecast, where the rows
+> after `t` are not available to differentiate with. Recomputing the
+> derivative inside each fold is what `refit_derivative` is reserved for, and
+> it remains unimplemented.
 
 ### 9.2 Trajectory Simulation
 
@@ -1153,4 +1286,4 @@ diff_final <- predict(diff_model, newdata = data_full)
 
 ---
 
-*Documentation for EmpiricalDynamics v0.1.11. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
+*Documentation for EmpiricalDynamics v0.1.12. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
