@@ -962,6 +962,40 @@ defect above: it checked the shape and the types of the returned table, and the
 table was correctly shaped. The suite now asserts that the fixed points **vary**
 along the sweep, which is the whole content of the word "bifurcation".
 
+#### What changed in v0.1.13: the differentiation step is a commitment, not an implementation detail
+
+`analyze_fixed_points()` classifies a fixed point by the sign of the eigenvalue
+it gets from a central difference, and the step of that difference was a bare
+literal inside the function body. `ed_derivative_step()` now returns it, and
+the eigenvalue routine calls that function instead of carrying its own number,
+so there is a single source of truth.
+
+```r
+ed_derivative_step()
+#> [1] 1e-06
+```
+
+**Why a number this small is worth exporting.** A caller that has an analytic
+derivative of its own and wants to check it against the one returned here has
+to know how far apart the two are allowed to be, and that separation follows
+from the step: the truncation of a central difference is `h^2 f'''/6`. Without
+the number the caller either skips the comparison or demands exactness, and
+both are wrong -- the first tests nothing, the second fails on a correct
+answer.
+
+**What made it urgent.** A consumer had been recovering the literal by
+deparsing `analyze_fixed_points()` and matching `eps <- <number>` against its
+source. That is a dependency on a function body rather than on an interface,
+and it broke silently in v0.1.12, when the literal moved into a helper the
+function calls: the scrape found zero hits, the step came back `NA`, and the
+two contrasts hanging off it defaulted in opposite directions -- one skipped
+its check, the other took the allowance to be zero and rejected a backend
+value that differed from a degenerate enclosure by rounding. Neither failure
+announced itself.
+
+Exporting the step makes changing it an API change from here on, which is
+where a change of that kind belongs.
+
 ### 9.4 Comprehensive Validation
 
 ```r
@@ -1286,4 +1320,4 @@ diff_final <- predict(diff_model, newdata = data_full)
 
 ---
 
-*Documentation for EmpiricalDynamics v0.1.12. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
+*Documentation for EmpiricalDynamics v0.1.13. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
