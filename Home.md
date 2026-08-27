@@ -860,6 +860,96 @@ qual_check <- check_qualitative_behavior(
 print(qual_check)
 ```
 
+#### What changed in v0.1.14: a call that looked like a corroboration and corroborated nothing
+
+The example above asks for `bounded = TRUE`. Until v0.1.14 that name was
+**dropped in silence**. `check_qualitative_behavior()` honoured exactly two
+names of `expected_features` -- `n_fixed_points` and `stability_pattern` --
+and any other name fell through without an error, a warning or a trace in the
+output:
+
+```r
+check_qualitative_behavior(fit, data = d, variable = "Z",
+                           expected_features = list(bounded = TRUE))
+#> Summary: 0/0 checks passed
+```
+
+Zero checks, reported as a success. The same silence covered every
+misspelling: `stability_patern` lowered the number of checks without saying
+which one went missing, so `1/1 passed` could not be told apart from
+`1/2 passed` with a typo in the second. Access was by `$`, which partially
+matches on lists, so `n_fixed_points_max = 2` was honoured as if the exact
+name had been written. And the documentation had promised `bounded` and
+`monotonicity` since the beginning; neither existed.
+
+**The vocabulary is now closed and matched exactly.** The four names this
+function checks are `n_fixed_points`, `stability_pattern`, `monotonicity` and
+`bounded`; anything else is an error that names the vocabulary. Values are
+validated too -- a `stability_pattern` naming a label the package never
+reports could not have matched whatever the equation does. The number of
+checks now equals the number of features requested, asserted before returning.
+`validate_model()` validates the same list first thing, so a malformed
+expectation is refused before the cross-validation is paid for.
+
+**`bounded` is decided by algebra, not by a horizon.** The hard question --
+over what horizon, from what initial condition, with what seed -- does not
+arise. The check is intrinsically one-dimensional, and in one dimension the
+invariance of an interval is decided exactly by the sign of the field at its
+two ends:
+
+> `bounded = TRUE` verifies that the field points **inward at both ends of the
+> observed range**: `f(min) > 0` and `f(max) < 0`. Then no trajectory starting
+> inside the observed range ever leaves it. Nothing is simulated, no horizon
+> is chosen, no seed is drawn.
+
+The range is the observed one, **unwidened**, and that is deliberate. Fixed
+points are still searched over the range widened by 20%, which is right for
+not missing a root near the edge; for boundedness the widened range gives the
+wrong answer. On the textbook logistic `dZ/dt = 1.2 Z (1 - Z/1.5)` observed on
+`[0.05, 1.9]`, the widened range dips below zero, where the field points away,
+and `bounded` would answer FALSE about the standard example of a bounded
+trajectory.
+
+**Read what it claims.** Invariance of the observed range is *stronger* than
+global boundedness and does not follow from it. Measured on four truths whose
+answer is known in advance:
+
+| truth | field at the min | field at the max | verdict |
+| --- | --- | --- | --- |
+| logistic `1.2 Z (1 - Z/1.5)` | **+0.058** | **−0.612** | **bounded** |
+| exponential `0.5 Z` | +0.025 | **+0.948** | not bounded |
+| explosive `Z^2` | +0.003 | **+3.612** | not bounded |
+| cubic `−Z(Z−0.5)(Z−1.5)` | **−0.032** | −1.066 | not bounded |
+
+The cubic is globally bounded, and the answer is still `FALSE`: from the low
+end of a range observed above `0.5` the trajectory leaves that range on its
+way to the fixed point at zero. That is what a function whose entire premise
+is the range of the data can answer, and it is now stated in the
+documentation rather than left implicit. An end that is itself a fixed point
+leaves the flow neither entering nor leaving; the check declines to decide
+instead of deciding against, and says so. The threshold it calls zero at is
+the new `boundary_tol` argument, defaulting to `ed_derivative_step()`, so one
+convention governs both.
+
+**`monotonicity` was implemented rather than dropped from the documentation**:
+the sign of the field over the observed range -- `"positive"`, `"negative"` or
+`"none"` -- which is the monotonicity in time of every trajectory that stays
+in that range. `"none"` is the answer whenever the range contains a fixed
+point.
+
+**One field, not two.** Both sign readings are taken from the field built by
+the same constructor `analyze_fixed_points()` finds its roots with. A second
+evaluator written for the sign questions would have been algebra over a
+different object than the one the roots came from, and the two could have
+disagreed without anything failing. Under a posterior every feature is decided
+per draw and reported as the verdict most draws agreed on with the fraction
+that held it, and ties break toward the weaker claim.
+
+Two checks that used to disappear are back in the tally: an expected
+`stability_pattern` with no fixed point found is a FAIL rather than an
+omission, and `data` without the variable is refused instead of falling back
+on the range `c(-10, 10)` -- a range nobody measured.
+
 #### What changed in v0.1.11: a Bayesian fit is swept through its draws, and a substitution that does nothing is refused
 
 `analyze_bifurcations()` varies a fitted coefficient by writing it into
@@ -1320,4 +1410,4 @@ diff_final <- predict(diff_model, newdata = data_full)
 
 ---
 
-*Documentation for EmpiricalDynamics v0.1.13. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
+*Documentation for EmpiricalDynamics v0.1.14. Licensed GPL (>= 3). For issues and contributions, visit the [GitHub repository](https://github.com/IsadoreNabi/EmpiricalDynamics).*
